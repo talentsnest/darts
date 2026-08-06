@@ -70,6 +70,12 @@
   .scoreboard.p2 { grid-template-columns:1fr 1fr; }
   .scoreboard.p3 { grid-template-columns:1fr 1fr 1fr; }
   .scoreboard.p4 { grid-template-columns:1fr 1fr 1fr 1fr; }
+  /* Past 4, wrap onto a second row instead of shrinking cards below a
+     readable width on a phone: 5–6 go 3-wide, 7–8 go 4-wide. */
+  .scoreboard.p5, .scoreboard.p6 { grid-template-columns:repeat(3, 1fr); }
+  .scoreboard.p7, .scoreboard.p8 { grid-template-columns:repeat(4, 1fr); }
+  .scoreboard.p5 .pcard-score, .scoreboard.p6 .pcard-score,
+  .scoreboard.p7 .pcard-score, .scoreboard.p8 .pcard-score { font-size:1.6rem; }
   .pcard { background:#161616; border:2px solid #242424; border-radius:10px; padding:10px 8px 8px; text-align:center; position:relative; overflow:hidden; transition:border-color 0.25s, opacity 0.25s; }
   .pcard.active { border-color:#e8c76a; }
   .pcard.done-p { opacity:0.45; }
@@ -215,6 +221,10 @@
     <div class="opt-label">— OPTIONAL —</div>
     <div class="name-row"><span class="pnum">P3</span><input id="p3" placeholder="Player 3" maxlength="12"></div>
     <div class="name-row"><span class="pnum">P4</span><input id="p4" placeholder="Player 4" maxlength="12"></div>
+    <div class="name-row"><span class="pnum">P5</span><input id="p5" placeholder="Player 5" maxlength="12"></div>
+    <div class="name-row"><span class="pnum">P6</span><input id="p6" placeholder="Player 6" maxlength="12"></div>
+    <div class="name-row"><span class="pnum">P7</span><input id="p7" placeholder="Player 7" maxlength="12"></div>
+    <div class="name-row"><span class="pnum">P8</span><input id="p8" placeholder="Player 8" maxlength="12"></div>
   </div>
   <div id="setupOptions" style="width:100%;"></div>
   <button class="btn-start" onclick="startGame()">START GAME</button>
@@ -303,8 +313,11 @@ function chooseMode(id) {
   showScreen('setup');
 }
 
+/* P1 and P2 are required; P3–P8 join only if given a name. */
+const PLAYER_IDS = ['p1','p2','p3','p4','p5','p6','p7','p8'];
+
 function startGame() {
-  const raw = ['p1','p2','p3','p4'].map(id => document.getElementById(id).value.trim());
+  const raw = PLAYER_IDS.map(id => document.getElementById(id).value.trim());
   const players = [raw[0]||'Player 1', raw[1]||'Player 2', ...raw.slice(2).filter(n => n)];
   M = MODES[pendingMode];
   G = { modeId: pendingMode, players, currentPlayer: 0, gameOver: false, turnDarts: [], cfg: M.readOptions() };
@@ -433,7 +446,7 @@ function endGame(winnerIdx) {
 function backHome() {
   document.getElementById('win').style.display = 'none';
   document.getElementById('game').style.display = 'none';
-  ['p1','p2','p3','p4'].forEach(id => document.getElementById(id).value = '');
+  PLAYER_IDS.forEach(id => document.getElementById(id).value = '');
   stopVoice();
   showScreen('home');
 }
