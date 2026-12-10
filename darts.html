@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Darts</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background:#0d0d0d; color:#fff; font-family:Arial,sans-serif; min-height:100vh; display:flex; flex-direction:column; align-items:center; }
+  h1 { font-size:2rem; letter-spacing:0.3em; margin:20px 0 4px; color:#e8c76a; }
+  .subtitle { font-size:0.72rem; color:#555; letter-spacing:0.2em; margin-bottom:22px; text-align:center; }
+
+  .screen { width:100%; max-width:560px; padding:0 12px 48px; display:none; flex-direction:column; align-items:center; }
+  .screen.show { display:flex; }
+
+  /* Home / mode select */
+  #home { gap:14px; padding-top:6px; }
+  .mode-card {
+    width:100%; background:#161616; border:2px solid #242424; border-radius:14px;
+    padding:18px 20px; cursor:pointer; transition:all 0.15s; text-align:left;
+  }
+  .mode-card:hover { border-color:#e8c76a; }
+  .mode-card:active { transform:scale(0.99); }
+  .mode-card h3 { color:#e8c76a; font-size:1.25rem; letter-spacing:0.14em; margin-bottom:4px; }
+  .mode-card p { color:#888; font-size:0.8rem; line-height:1.4; }
+
+  /* Setup */
+  #setup { gap:16px; }
+  .setup-title { color:#e8c76a; font-size:1.4rem; letter-spacing:0.16em; }
+  .name-inputs { display:flex; flex-direction:column; gap:10px; width:100%; }
+  .name-row { display:flex; align-items:center; gap:10px; }
+  .pnum { font-size:0.72rem; color:#555; width:22px; text-align:center; flex-shrink:0; }
+  .name-inputs input {
+    background:#191919; border:1px solid #2e2e2e; border-radius:8px; color:#fff;
+    font-size:1.05rem; padding:11px 14px; width:100%; outline:none; transition:border-color 0.2s;
+  }
+  .name-inputs input:focus { border-color:#e8c76a; }
+  .name-inputs input::placeholder { color:#2e2e2e; }
+  .opt-label { font-size:0.62rem; color:#3a3a3a; letter-spacing:0.12em; text-align:center; margin:2px 0; }
+  .toggle { display:flex; gap:8px; width:100%; }
+  .toggle-opt {
+    flex:1; background:#161616; border:2px solid #242424; color:#888; border-radius:10px;
+    padding:12px 8px; text-align:center; cursor:pointer; font-weight:700; letter-spacing:0.05em;
+    transition:all 0.15s; font-size:0.85rem;
+  }
+  .toggle-opt small { display:block; font-size:0.58rem; color:#555; font-weight:400; margin-top:3px; letter-spacing:0.03em; }
+  .toggle-opt.sel { border-color:#e8c76a; color:#e8c76a; }
+  .toggle-opt.sel small { color:#7a6a3a; }
+  .btn-start { background:#e8c76a; color:#000; border:none; border-radius:10px; font-size:1.1rem; font-weight:700; letter-spacing:0.1em; padding:14px 44px; cursor:pointer; margin-top:4px; }
+  .btn-start:active { opacity:0.85; }
+  .btn-link { background:none; border:none; color:#555; font-size:0.75rem; letter-spacing:0.1em; cursor:pointer; text-decoration:underline; }
+  .btn-link:hover { color:#888; }
+
+  /* Game */
+  #game { display:none; flex-direction:column; align-items:center; width:100%; max-width:560px; padding:0 12px 48px; }
+  .mode-tag { width:100%; text-align:center; margin-bottom:10px; }
+  .mode-tag .mt-name { font-size:1.8rem; font-weight:700; color:#e8c76a; line-height:1.1; }
+  .mode-tag .mt-desc { font-size:0.68rem; color:#666; margin-top:2px; letter-spacing:0.08em; }
+
+  /* Voice bar */
+  .voice-bar { width:100%; display:flex; align-items:center; gap:8px; background:#141414; border:1px solid #222; border-radius:10px; padding:8px 10px; margin-bottom:12px; }
+  .mic-btn { background:#1a1a1a; border:2px solid #333; color:#888; border-radius:8px; padding:9px 12px; font-weight:700; font-size:0.82rem; cursor:pointer; letter-spacing:0.06em; transition:all 0.2s; white-space:nowrap; }
+  .mic-btn.on { border-color:#c05050; color:#e07070; background:#1e1010; animation:pulse 1.4s infinite; }
+  @keyframes pulse { 0%,100%{ box-shadow:0 0 0 0 rgba(200,80,80,0.5);} 50%{ box-shadow:0 0 0 6px rgba(200,80,80,0);} }
+  .voice-status { flex:1; font-size:0.72rem; color:#666; min-height:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lang-btn { background:#1a1a1a; border:1px solid #333; color:#888; border-radius:8px; padding:8px 9px; font-weight:700; font-size:0.72rem; cursor:pointer; }
+
+  /* Player cards */
+  .scoreboard { display:grid; gap:8px; width:100%; margin-bottom:14px; }
+  .scoreboard.p2 { grid-template-columns:1fr 1fr; }
+  .scoreboard.p3 { grid-template-columns:1fr 1fr 1fr; }
+  .scoreboard.p4 { grid-template-columns:1fr 1fr 1fr 1fr; }
+  /* Past 4, wrap onto a second row instead of shrinking cards below a
+     readable width on a phone: 5–6 go 3-wide, 7–8 go 4-wide. */
+  .scoreboard.p5, .scoreboard.p6 { grid-template-columns:repeat(3, 1fr); }
+  .scoreboard.p7, .scoreboard.p8 { grid-template-columns:repeat(4, 1fr); }
+  .scoreboard.p5 .pcard-score, .scoreboard.p6 .pcard-score,
+  .scoreboard.p7 .pcard-score, .scoreboard.p8 .pcard-score { font-size:1.6rem; }
+  .pcard { background:#161616; border:2px solid #242424; border-radius:10px; padding:10px 8px 8px; text-align:center; position:relative; overflow:hidden; transition:border-color 0.25s, opacity 0.25s; }
+  .pcard.active { border-color:#e8c76a; }
+  .pcard.done-p { opacity:0.45; }
+  .pcard-name { font-size:0.66rem; color:#888; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pcard-score { font-size:1.9rem; font-weight:700; color:#fff; line-height:1; }
+  .pcard-sub { font-size:0.6rem; color:#555; margin-top:4px; height:12px; }
+  .pcard-bar { position:absolute; bottom:0; left:0; right:0; height:3px; background:#e8c76a; opacity:0; transition:opacity 0.25s; }
+  .pcard.active .pcard-bar { opacity:1; }
+
+  /* Phase header (X mode) */
+  .phase-head { width:100%; text-align:center; margin-bottom:12px; }
+  .phase-lbl { font-size:0.62rem; color:#4a4a4a; letter-spacing:0.18em; }
+  .phase-name { font-size:2rem; font-weight:700; color:#e8c76a; line-height:1.1; }
+  .phase-desc { font-size:0.74rem; color:#666; margin-top:2px; }
+  .phase-dots { display:flex; justify-content:center; gap:6px; margin-top:8px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#222; }
+  .dot.done { background:#4d8c4d; }
+  .dot.active { background:#e8c76a; }
+
+  /* Cricket board */
+  .board-wrap { width:100%; margin-bottom:14px; overflow-x:auto; }
+  table.board { width:100%; border-collapse:collapse; }
+  table.board th, table.board td { text-align:center; padding:7px 4px; }
+  table.board thead th { font-size:0.66rem; color:#888; text-transform:uppercase; letter-spacing:0.05em; border-bottom:1px solid #2a2a2a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:90px; }
+  table.board thead th.active { color:#e8c76a; }
+  .tgt-cell { font-weight:700; color:#bbb; font-size:0.92rem; width:52px; border-right:1px solid #1f1f1f; }
+  .mark-cell { font-size:1.1rem; font-weight:700; color:#444; line-height:1; min-width:44px; }
+  .mark-cell.closed { color:#5aaa5a; }
+  .mark-cell.col-active { background:#14140c; }
+  tr.tgt-row { border-bottom:1px solid #161616; }
+  tr.pts-row td { border-top:2px solid #2a2a2a; padding-top:9px; }
+  .pts-lbl { font-size:0.6rem; color:#666; letter-spacing:0.1em; text-transform:uppercase; }
+  .pts-cell { font-size:1.25rem; font-weight:700; color:#e8c76a; }
+  .pts-cell.leader { color:#fff; }
+
+  /* Turn area */
+  .turn-area { width:100%; text-align:center; margin-bottom:10px; }
+  .turn-name { font-size:0.9rem; font-weight:700; color:#e8c76a; letter-spacing:0.1em; height:20px; margin-bottom:8px; }
+  .dart-row { display:flex; justify-content:center; gap:12px; }
+  .dart { min-width:54px; height:40px; padding:0 6px; border-radius:20px; border:2px solid #2e2e2e; display:flex; align-items:center; justify-content:center; font-size:0.85rem; font-weight:700; transition:all 0.2s; }
+  .dart.pending { color:#3a3a3a; }
+  .dart.hit { border-color:#5aaa5a; background:#152215; color:#7dc87d; }
+  .dart.pts { border-color:#e8c76a; background:#1c1808; color:#e8c76a; }
+  .dart.miss { border-color:#444; background:#181818; color:#666; }
+  .turn-sub { font-size:0.72rem; color:#666; margin-top:8px; min-height:16px; letter-spacing:0.05em; }
+
+  /* Actions (mode-injected) */
+  #actions { width:100%; }
+  .mult-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; width:100%; margin-bottom:8px; }
+  .mult-btn { background:#161616; border:2px solid #242424; color:#888; border-radius:10px; padding:12px 6px; font-weight:700; font-size:0.9rem; cursor:pointer; transition:all 0.15s; letter-spacing:0.04em; }
+  .mult-btn.sel-s { border-color:#4d8c4d; color:#7dc87d; background:#152615; }
+  .mult-btn.sel-d { border-color:#8ab84a; color:#b8e070; background:#1a2a15; }
+  .mult-btn.sel-t { border-color:#c8844a; color:#e0b070; background:#251a10; }
+  .mult-note { font-size:0.58rem; color:#555; text-align:center; margin-bottom:8px; letter-spacing:0.04em; }
+  .num-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:5px; margin-bottom:8px; width:100%; }
+  .num-btn { background:#181818; border:1px solid #2e2e2e; color:#ccc; border-radius:8px; padding:13px 4px; font-size:1rem; font-weight:700; cursor:pointer; transition:all 0.12s; text-align:center; }
+  .num-btn:active { transform:scale(0.94); background:#242410; }
+  .num-btn:hover { border-color:#e8c76a; color:#e8c76a; }
+  .tgt-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; width:100%; margin-bottom:8px; }
+  .tgt-btn { background:#181818; border:1px solid #2e2e2e; color:#ddd; border-radius:9px; padding:15px 4px; font-size:1.1rem; font-weight:700; cursor:pointer; transition:all 0.12s; text-align:center; }
+  .tgt-btn:active { transform:scale(0.95); background:#242410; }
+  .tgt-btn:hover { border-color:#e8c76a; color:#e8c76a; }
+  .std-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .std-grid .btn-miss { grid-column:1 / -1; }
+  .btn-single { background:#152615; border:2px solid #4d8c4d; color:#7dc87d; border-radius:11px; font-size:1rem; font-weight:700; padding:16px 8px; cursor:pointer; line-height:1.3; text-align:center; }
+  .btn-double { background:#1a2a15; border:2px solid #8ab84a; color:#b8e070; border-radius:11px; font-size:1rem; font-weight:700; padding:16px 8px; cursor:pointer; line-height:1.3; text-align:center; }
+  .btn-triple { background:#251a10; border:2px solid #c8844a; color:#e0b070; border-radius:11px; font-size:1rem; font-weight:700; padding:16px 8px; cursor:pointer; line-height:1.3; text-align:center; }
+  .dt-q { font-size:0.72rem; color:#666; text-align:center; margin-bottom:8px; letter-spacing:0.04em; }
+  .special-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; width:100%; margin-bottom:8px; }
+  .btn-bull { background:#151e2a; border:2px solid #4a7aaa; color:#7ab0dd; border-radius:9px; padding:12px 6px; font-weight:700; font-size:0.8rem; cursor:pointer; transition:all 0.15s; line-height:1.25; text-align:center; }
+  .btn-bull.inner { border-color:#7a5aaa; color:#aa80dd; background:#16152a; }
+  .btn-bull:active { transform:scale(0.96); }
+  .btn-miss { background:#251515; border:2px solid #7a3030; color:#c05050; border-radius:9px; padding:12px 6px; font-weight:700; font-size:0.85rem; cursor:pointer; transition:all 0.15s; }
+  .btn-miss:active { transform:scale(0.96); }
+
+  /* Shared controls */
+  .ctrl-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; width:100%; margin-top:4px; }
+  .ctrl-btn { background:#1a1a1a; border:2px solid #333; color:#888; border-radius:10px; padding:12px 4px; font-weight:600; font-size:0.78rem; cursor:pointer; letter-spacing:0.04em; transition:all 0.2s; }
+  .ctrl-btn:hover { border-color:#888; color:#ccc; }
+  .ctrl-btn.gold:hover { border-color:#e8c76a; color:#e8c76a; }
+
+  /* Flash */
+  .flash { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.92); border-radius:16px; padding:20px 36px; font-size:1.4rem; font-weight:700; z-index:100; pointer-events:none; opacity:0; transition:opacity 0.3s; text-align:center; }
+  .flash.show { opacity:1; }
+  .flash.green { border:2px solid #5aaa5a; color:#5aaa5a; }
+  .flash.red { border:2px solid #c05050; color:#c05050; }
+  .flash.gold { border:2px solid #e8c76a; color:#e8c76a; }
+  .flash.blue { border:2px solid #4a7aaa; color:#7ab0dd; }
+
+  /* History */
+  .hist-section { width:100%; margin-top:18px; }
+  .hist-lbl { font-size:0.62rem; color:#3a3a3a; letter-spacing:0.16em; text-transform:uppercase; margin-bottom:6px; }
+  .hist-row { display:grid; grid-template-columns:1fr auto auto; gap:8px; font-size:0.75rem; padding:4px 0; border-bottom:1px solid #181818; color:#666; }
+  .hist-row .hs { color:#888; }
+  .hist-row .hr { color:#e8c76a; font-weight:700; }
+  .hist-row.bust .hs, .hist-row.bust .hr { color:#c05050; }
+
+  /* Win */
+  #win { display:none; flex-direction:column; align-items:center; gap:14px; padding:30px 20px; text-align:center; width:100%; max-width:420px; }
+  .trophy { font-size:4rem; }
+  .win-title { font-size:0.8rem; color:#666; letter-spacing:0.18em; }
+  .win-name { font-size:2.2rem; font-weight:700; color:#e8c76a; }
+  .final-board { width:100%; background:#161616; border-radius:12px; padding:12px 16px; }
+  .final-row { display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid #222; font-size:0.95rem; }
+  .final-row:last-child { border-bottom:none; }
+  .final-row .fn { color:#bbb; }
+  .final-row .fs { font-weight:700; color:#e8c76a; }
+  .final-row.top .fn { color:#e8c76a; }
+  .win-btns { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .btn-restart { background:#e8c76a; color:#000; border:none; border-radius:10px; font-size:1rem; font-weight:700; padding:14px 30px; cursor:pointer; letter-spacing:0.08em; }
+  .btn-correct { background:#1a1a1a; border:2px solid #333; color:#888; border-radius:10px; font-size:0.9rem; font-weight:600; padding:14px 20px; cursor:pointer; letter-spacing:0.06em; }
+  .btn-correct:hover { border-color:#e8c76a; color:#e8c76a; }
+</style>
+</head>
+<body>
+
+<h1>DARTS</h1>
+<p class="subtitle" id="subtitle">CHOOSE A GAME</p>
+
+<!-- Home -->
+<div class="screen show" id="home">
+  <div id="resumeSlot" style="width:100%"></div>
+  <div class="mode-card" onclick="chooseMode('x')">
+    <h3>DARTS X</h3>
+    <p>Classic phase game. Start at 40, clear 9 phases (15–20, doubles, triples, bulls). Miss all three darts and your score halves.</p>
+  </div>
+  <div class="mode-card" onclick="chooseMode('o301')">
+    <h3>301</h3>
+    <p>Countdown from 301 to exactly zero. Single-out or double-out. Bust if you overshoot.</p>
+  </div>
+  <div class="mode-card" onclick="chooseMode('cricket')">
+    <h3>CRICKET</h3>
+    <p>Close 20–15 and the bull, then score on them. Standard or cut-throat (points go to rivals, lowest wins).</p>
+  </div>
+</div>
+
+<!-- Setup -->
+<div class="screen" id="setup">
+  <div class="setup-title" id="setupTitle"></div>
+  <div class="name-inputs">
+    <div class="name-row"><span class="pnum">P1</span><input id="p1" placeholder="Player 1" maxlength="12"></div>
+    <div class="name-row"><span class="pnum">P2</span><input id="p2" placeholder="Player 2" maxlength="12"></div>
+    <div class="opt-label">— OPTIONAL —</div>
+    <div class="name-row"><span class="pnum">P3</span><input id="p3" placeholder="Player 3" maxlength="12"></div>
+    <div class="name-row"><span class="pnum">P4</span><input id="p4" placeholder="Player 4" maxlength="12"></div>
+    <div class="name-row"><span class="pnum">P5</span><input id="p5" placeholder="Player 5" maxlength="12"></div>
+    <div class="name-row"><span class="pnum">P6</span><input id="p6" placeholder="Player 6" maxlength="12"></div>
+    <div class="name-row"><span class="pnum">P7</span><input id="p7" placeholder="Player 7" maxlength="12"></div>
+    <div class="name-row"><span class="pnum">P8</span><input id="p8" placeholder="Player 8" maxlength="12"></div>
+  </div>
+  <div id="setupOptions" style="width:100%;"></div>
+  <button class="btn-start" onclick="startGame()">START GAME</button>
+  <button class="btn-link" onclick="showScreen('home')">← back to games</button>
+</div>
+
+<!-- Game -->
+<div id="game">
+  <div class="mode-tag" id="modeTag"></div>
+
+  <div class="voice-bar">
+    <button class="mic-btn" id="micBtn" onclick="toggleVoice()">🎤 VOICE OFF</button>
+    <div class="voice-status" id="voiceStatus">Dites « Score » puis le total des 3 fléchettes</div>
+    <button class="lang-btn" id="langBtn" onclick="toggleLang()">FR</button>
+  </div>
+
+  <div id="board"></div>
+
+  <div class="turn-area">
+    <div class="turn-name" id="turnName"></div>
+    <div class="dart-row">
+      <div class="dart pending" id="d0">–</div>
+      <div class="dart pending" id="d1">–</div>
+      <div class="dart pending" id="d2">–</div>
+    </div>
+    <div class="turn-sub" id="turnSub"></div>
+  </div>
+
+  <div id="actions"></div>
+
+  <div class="ctrl-row">
+    <button class="ctrl-btn" onclick="undoDart()">↶ UNDO DART</button>
+    <button class="ctrl-btn gold" onclick="prevTurn()">⏮ PREV TURN</button>
+    <button class="ctrl-btn gold" onclick="endTurn()">END TURN →</button>
+  </div>
+
+  <div class="hist-section">
+    <div class="hist-lbl">TURN LOG</div>
+    <div id="histLog"></div>
+  </div>
+</div>
+
+<!-- Win -->
+<div id="win">
+  <div class="trophy">🎯</div>
+  <div class="win-title" id="winTitle">WINNER</div>
+  <div class="win-name" id="winName"></div>
+  <div class="final-board" id="finalBoard"></div>
+  <div class="win-btns">
+    <button class="btn-correct" onclick="prevTurn()">↶ CORRECT LAST TURN</button>
+    <button class="btn-restart" onclick="backHome()">PLAY AGAIN</button>
+  </div>
+</div>
+
+<div class="flash" id="flash"></div>
+
+<script>
+/* ============================================================
+   SHARED SHELL
+   ============================================================ */
+let G = null;            // full snapshotable game state
+let M = null;            // active mode object
+let history = [];        // stack of state snapshots (one per turn start)
+let curMult = 1;         // transient UI multiplier (301 / cricket)
+let pendingMode = null;  // mode chosen on setup screen
+let lang = 'fr';         // voice language
+let dartStack = [];      // per-dart snapshots within the current turn (single-dart undo)
+
+const clone = (o) => (typeof structuredClone === 'function')
+  ? structuredClone(o) : JSON.parse(JSON.stringify(o));
+
+function showScreen(id) {
+  ['home','setup'].forEach(s => document.getElementById(s).classList.toggle('show', s === id));
+  document.getElementById('game').style.display = id === 'game' ? 'flex' : 'none';
+  document.getElementById('win').style.display = id === 'win' ? 'flex' : 'none';
+  if (id === 'game') document.getElementById('game').style.display = 'flex';
+  if (id === 'home') refreshHome();
+}
+
+function chooseMode(id) {
+  pendingMode = id;
+  optState = {};                 // reset options to each mode's defaults
+  M = MODES[id];
+  document.getElementById('setupTitle').textContent = M.name;
+  document.getElementById('setupOptions').innerHTML = M.optionsHTML();
+  showScreen('setup');
+}
+
+/* P1 and P2 are required; P3–P8 join only if given a name. */
+const PLAYER_IDS = ['p1','p2','p3','p4','p5','p6','p7','p8'];
+
+function startGame() {
+  const raw = PLAYER_IDS.map(id => document.getElementById(id).value.trim());
+  const players = [raw[0]||'Player 1', raw[1]||'Player 2', ...raw.slice(2).filter(n => n)];
+  M = MODES[pendingMode];
+  G = { modeId: pendingMode, players, currentPlayer: 0, gameOver: false, turnDarts: [], cfg: M.readOptions() };
+  M.start();
+  history = [];
+  curMult = 1;
+  document.getElementById('histLog').innerHTML = '';
+  document.getElementById('game').style.pointerEvents = '';
+  showScreen('game');
+  startTurn();
+}
+
+/* Begin a fresh turn: clear darts, let the mode prep, snapshot for undo. */
+function startTurn() {
+  G.turnDarts = [];
+  curMult = 1;
+  dartStack = [];
+  if (M.onTurnStart) M.onTurnStart();
+  history.push(clone(G));
+  render();
+}
+
+/* Snapshot before applying a single dart, so UNDO DART can revert exactly one. */
+function snapDart() { dartStack.push(clone(G)); }
+
+function render() {
+  document.getElementById('modeTag').innerHTML = M.tagHTML();
+  document.getElementById('board').innerHTML = M.boardHTML();
+  document.getElementById('actions').innerHTML = G.gameOver ? '' : M.actionsHTML();
+  renderDarts();
+  document.getElementById('turnName').textContent = G.gameOver ? '' :
+    G.players[G.currentPlayer].toUpperCase() + (lang === 'fr' ? ' — À VOUS' : "'S TURN");
+  document.getElementById('turnSub').innerHTML = M.subHTML ? M.subHTML() : '';
+  saveGame();
+}
+
+function renderDarts() {
+  for (let i = 0; i < 3; i++) {
+    const el = document.getElementById('d'+i);
+    const d = G.turnDarts[i];
+    if (d) { el.className = 'dart ' + d.cls; el.textContent = d.label; }
+    else { el.className = 'dart pending'; el.textContent = '–'; }
+  }
+}
+
+function chip(label, cls, extra) {
+  G.turnDarts.push(Object.assign({ label, cls }, extra || {}));
+  renderDarts();
+}
+
+function setMult(m) { curMult = m; document.getElementById('actions').innerHTML = M.actionsHTML(); }
+
+function turnSum() { return G.turnDarts.reduce((s,d) => s + (d.value||0), 0); }
+function nDarts() { return G.turnDarts.length; }
+
+function logRow(name, detail, result, isBust) {
+  const row = document.createElement('div');
+  row.className = 'hist-row' + (isBust ? ' bust' : '');
+  row.innerHTML = `<span>${name}</span><span class="hs">${detail}</span><span class="hr">${result}</span>`;
+  const log = document.getElementById('histLog');
+  log.insertBefore(row, log.firstChild);
+}
+
+function flash(msg, type) {
+  const el = document.getElementById('flash');
+  el.textContent = msg; el.className = 'flash show ' + type;
+  setTimeout(() => el.className = 'flash ' + type, 900);
+}
+
+/* Round-robin helper used by 301 and Cricket */
+function nextPlayerRR() {
+  if (G.gameOver) return;
+  G.currentPlayer = (G.currentPlayer + 1) % G.players.length;
+  startTurn();
+}
+
+/* ---- shared controls ---- */
+function undoDart() {
+  if (G.gameOver || !dartStack.length) return;
+  G = clone(dartStack.pop());   // revert exactly one dart
+  M = MODES[G.modeId];
+  curMult = 1;
+  render();
+}
+
+function prevTurn() {
+  if (!history.length) return;
+  if (nDarts() > 0) { restore(history[history.length - 1]); return; } // redo current turn
+  if (history.length < 2) { restore(history[0]); return; }            // already at first turn
+  history.pop();                                                       // drop current turn start
+  restore(history[history.length - 1]);                               // go back to previous turn
+}
+
+function endTurn() {
+  if (G.gameOver) return;
+  M.endTurn();
+}
+
+function restore(snap) {
+  G = clone(snap);
+  M = MODES[G.modeId];
+  curMult = 1;
+  dartStack = [];
+  showScreen('game');
+  render();
+}
+
+function endGame(winnerIdx) {
+  G.gameOver = true;
+  clearSave();
+  const wd = M.winData(winnerIdx);
+  flash(lang === 'fr' ? 'GAGNÉ !' : 'GAME!', 'gold');
+  setTimeout(() => {
+    document.getElementById('game').style.display = 'none';
+    document.getElementById('win').style.display = 'flex';
+    document.getElementById('winTitle').textContent = lang === 'fr' ? 'VAINQUEUR' : 'WINNER';
+    document.getElementById('winName').textContent = wd.winner;
+    document.getElementById('finalBoard').innerHTML = wd.rows.map((r,i) => `
+      <div class="final-row${r.top ? ' top' : ''}">
+        <span class="fn">${r.top ? '🏆 ' : (i+1)+'.  '}${r.name}</span>
+        <span class="fs">${r.detail}</span>
+      </div>`).join('');
+  }, 700);
+}
+
+function backHome() {
+  document.getElementById('win').style.display = 'none';
+  document.getElementById('game').style.display = 'none';
+  PLAYER_IDS.forEach(id => document.getElementById(id).value = '');
+  stopVoice();
+  showScreen('home');
+}
+
+/* Undo-dart label helper for chip classes */
+function dartCls(value, scored) { return value === 0 ? 'miss' : (scored ? 'pts' : 'hit'); }
+
+/* ============================================================
+   MODE: 301
+   ============================================================ */
+const M301 = {
+  id: 'o301', name: '301',
+  optionsHTML() {
+    return `<div class="opt-label" style="margin-top:6px;">— FINISH RULE —</div>
+      <div class="toggle">
+        <div class="toggle-opt sel" id="o_single" onclick="pickOpt('301out','single')">SINGLE OUT<small>finish on any hit</small></div>
+        <div class="toggle-opt" id="o_double" onclick="pickOpt('301out','double')">DOUBLE OUT<small>finish on a double / bull</small></div>
+      </div>`;
+  },
+  readOptions() { return { out: optState['301out'] || 'single' }; },
+  start() { G.scores = G.players.map(() => 301); G.dartsCount = G.players.map(() => 0); },
+  onTurnStart() { G.turnStart = G.scores[G.currentPlayer]; },
+  tagHTML() { return `<div class="mt-name">301</div><div class="mt-desc">${G.cfg.out === 'double' ? 'DOUBLE OUT' : 'SINGLE OUT'}</div>`; },
+  boardHTML() {
+    return `<div class="scoreboard p${G.players.length}">` + G.players.map((n,i) => {
+      const d = G.dartsCount[i];
+      const avg = d ? 'avg ' + ((301 - G.scores[i]) / d * 3).toFixed(1) + '/3' : '';
+      return `<div class="pcard${i===G.currentPlayer && !G.gameOver ? ' active' : ''}">
+        <div class="pcard-name">${n}</div>
+        <div class="pcard-score">${G.scores[i]}</div>
+        <div class="pcard-sub">${avg}</div><div class="pcard-bar"></div></div>`;
+    }).join('') + `</div>`;
+  },
+  subHTML() {
+    const rem = G.turnStart - turnSum();
+    return nDarts() === 0 ? `Remaining: ${G.turnStart}` : `This turn: -${G.turnStart - rem} · Remaining: ${rem}`;
+  },
+  actionsHTML() {
+    let g = `<div class="mult-row">
+      <button class="mult-btn${curMult===1?' sel-s':''}" onclick="setMult(1)">SINGLE ×1</button>
+      <button class="mult-btn${curMult===2?' sel-d':''}" onclick="setMult(2)">DOUBLE ×2</button>
+      <button class="mult-btn${curMult===3?' sel-t':''}" onclick="setMult(3)">TRIPLE ×3</button></div>`;
+    g += `<div class="num-grid">`;
+    for (let n = 1; n <= 20; n++) g += `<button class="num-btn" onclick="M.num(${n})">${n}</button>`;
+    g += `</div>`;
+    g += `<div class="special-row">
+      <button class="btn-bull" onclick="M.bull(25)">OUTER BULL<br>25</button>
+      <button class="btn-bull inner" onclick="M.bull(50)">INNER BULL<br>50</button>
+      <button class="btn-miss" onclick="M.miss()">MISS</button></div>`;
+    return g;
+  },
+  num(n)  { this.apply(n * curMult, curMult, (curMult===2?'D':curMult===3?'T':'') + n); },
+  bull(v) { this.apply(v, v===50?2:1, v===50?'BULL':'25'); },
+  miss()  { this.apply(0, 0, '✕'); },
+  apply(value, mult, label) {
+    if (G.gameOver || nDarts() >= 3) return;
+    snapDart();
+    chip(label, value > 0 ? 'hit' : 'miss', { value, mult });
+    this.resolve();
+    curMult = 1; document.getElementById('actions').innerHTML = this.actionsHTML();
+  },
+  resolve() {
+    const rem = G.turnStart - turnSum();
+    const last = G.turnDarts[G.turnDarts.length - 1];
+    if (rem === 0) {
+      if (G.cfg.out === 'double' && last.mult !== 2) return this.bustTurn(lang==='fr'?'Fini sur un double requis':'Must finish on a double');
+      G.scores[G.currentPlayer] = 0; G.dartsCount[G.currentPlayer] += nDarts();
+      render(); this.log(false); endGame(G.currentPlayer); return;
+    }
+    if (rem < 0) return this.bustTurn(lang==='fr'?'Bust — dépassé':'Bust — went below zero');
+    if (G.cfg.out === 'double' && rem === 1) return this.bustTurn(lang==='fr'?'Bust — 1 restant':'Bust — 1 left');
+    if (nDarts() === 3) {
+      G.scores[G.currentPlayer] = rem; G.dartsCount[G.currentPlayer] += 3;
+      render(); this.log(false); setTimeout(nextPlayerRR, 550);
+    }
+  },
+  bustTurn(msg) {
+    G.dartsCount[G.currentPlayer] += nDarts();
+    G.scores[G.currentPlayer] = G.turnStart;
+    render(); this.log(true); flash(msg, 'red'); setTimeout(nextPlayerRR, 850);
+  },
+  endTurn() {
+    if (G.gameOver || nDarts() >= 3) return;
+    if (nDarts() === 0) { nextPlayerRR(); return; }
+    G.scores[G.currentPlayer] = G.turnStart - turnSum();
+    G.dartsCount[G.currentPlayer] += nDarts();
+    render(); this.log(false); nextPlayerRR();
+  },
+  /* Spoken total for the whole turn: "Score 60" → subtract 60 in one go.
+     Double-out can't be verified from a sum — announcing a checkout is taken at face value. */
+  voice(total) {
+    restore(history[history.length - 1]);       // reset current turn
+    const pi = G.currentPlayer, rem = G.turnStart - total;
+    chip('' + total, total > 0 ? 'hit' : 'miss', { value: total, mult: 1 });
+    G.dartsCount[pi] += 3;
+    if (rem < 0 || (G.cfg.out === 'double' && rem === 1)) {
+      G.scores[pi] = G.turnStart; render(); this.log(true);
+      flash(lang==='fr' ? 'Bust — ' + total + ' impossible' : 'Bust — ' + total + ' too high', 'red');
+      setTimeout(nextPlayerRR, 850); return;
+    }
+    G.scores[pi] = rem; render(); this.log(false);
+    if (rem === 0) { endGame(pi); return; }
+    setTimeout(nextPlayerRR, 550);
+  },
+  log(isBust) {
+    const detail = G.turnDarts.map(d => d.label).join(' · ') || '—';
+    const scored = G.turnStart - (G.turnStart - turnSum());
+    logRow(G.players[G.currentPlayer], detail, isBust ? 'BUST' : '-' + turnSum(), isBust);
+  },
+  winData() {
+    const rows = G.players.map((n,i) => ({ name:n, s:G.scores[i], top:G.scores[i]===0 }))
+      .sort((a,b) => a.s - b.s)
+      .map(r => ({ name:r.name, detail: r.s===0 ? 'OUT' : r.s + ' left', top:r.top }));
+    return { winner: G.players[G.currentPlayer], rows };
+  }
+};
+
+/* ============================================================
+   MODE: CRICKET
+   ============================================================ */
+const CRICKET_TARGETS = ['20','19','18','17','16','15','B'];
+const CRICKET_VALUE = { '20':20,'19':19,'18':18,'17':17,'16':16,'15':15,'B':25 };
+const MARK_SYM = ['', '/', '✕', '⊗'];
+const MCricket = {
+  id: 'cricket', name: 'CRICKET',
+  optionsHTML() {
+    return `<div class="opt-label" style="margin-top:6px;">— SCORING —</div>
+      <div class="toggle">
+        <div class="toggle-opt sel" id="c_std" onclick="pickOpt('cmode','standard')">STANDARD<small>close, then score on it</small></div>
+        <div class="toggle-opt" id="c_cut" onclick="pickOpt('cmode','cutthroat')">CUT-THROAT<small>points to rivals · low wins</small></div>
+      </div>`;
+  },
+  readOptions() { return { mode: optState['cmode'] || 'standard' }; },
+  start() {
+    G.marks = G.players.map(() => { const o = {}; CRICKET_TARGETS.forEach(t => o[t] = 0); return o; });
+    G.points = G.players.map(() => 0);
+  },
+  tagHTML() { return `<div class="mt-name">CRICKET</div><div class="mt-desc">${G.cfg.mode === 'cutthroat' ? 'CUT-THROAT' : 'STANDARD'}</div>`; },
+  boardHTML() {
+    let h = `<div class="board-wrap"><table class="board"><thead><tr><th></th>` +
+      G.players.map((n,i) => `<th class="${i===G.currentPlayer&&!G.gameOver?'active':''}">${n}</th>`).join('') + `</tr></thead><tbody>`;
+    CRICKET_TARGETS.forEach(t => {
+      h += `<tr class="tgt-row"><td class="tgt-cell">${t==='B'?'BULL':t}</td>` +
+        G.players.map((_,i) => {
+          const m = G.marks[i][t];
+          return `<td class="mark-cell${m>=3?' closed':''}${i===G.currentPlayer?' col-active':''}">${m===0?'–':MARK_SYM[Math.min(m,3)]}</td>`;
+        }).join('') + `</tr>`;
+    });
+    const mx = Math.max(...G.points);
+    h += `<tr class="pts-row"><td class="pts-lbl">PTS</td>` +
+      G.players.map((_,i) => `<td class="pts-cell${G.points[i]===mx?' leader':''}">${G.points[i]}</td>`).join('') + `</tr>`;
+    return h + `</tbody></table></div>`;
+  },
+  subHTML() { return nDarts() ? `${3 - nDarts()} darts left` : '3 darts'; },
+  actionsHTML() {
+    let g = `<div class="mult-row">
+      <button class="mult-btn${curMult===1?' sel-s':''}" onclick="setMult(1)">SINGLE ×1</button>
+      <button class="mult-btn${curMult===2?' sel-d':''}" onclick="setMult(2)">DOUBLE ×2</button>
+      <button class="mult-btn${curMult===3?' sel-t':''}" onclick="setMult(3)">TRIPLE ×3</button></div>
+      <div class="mult-note">multiplier = number of marks</div>`;
+    g += `<div class="tgt-grid">` +
+      ['20','19','18','17','16','15'].map(t => `<button class="tgt-btn" onclick="M.tgt('${t}')">${t}</button>`).join('') + `</div>`;
+    g += `<div class="special-row">
+      <button class="btn-bull" onclick="M.bull(1)">OUTER BULL<br>1 mark · 25</button>
+      <button class="btn-bull inner" onclick="M.bull(2)">INNER BULL<br>2 marks · 50</button>
+      <button class="btn-miss" onclick="M.miss()">MISS</button></div>`;
+    return g;
+  },
+  anyOpen(pi, t) { return !G.marks.every((m,i) => i === pi || m[t] >= 3); },
+  applyMarks(t, count) {
+    const pi = G.currentPlayer; let scored = 0;
+    for (let k = 0; k < count; k++) {
+      if (G.marks[pi][t] < 3) G.marks[pi][t]++;
+      else if (this.anyOpen(pi, t)) {
+        if (G.cfg.mode === 'standard') G.points[pi] += CRICKET_VALUE[t];
+        else G.players.forEach((_,i) => { if (i !== pi && G.marks[i][t] < 3) G.points[i] += CRICKET_VALUE[t]; });
+        scored += CRICKET_VALUE[t];
+      }
+    }
+    return scored;
+  },
+  push(t, count, base) {
+    if (G.gameOver || nDarts() >= 3) return;
+    snapDart();
+    const scored = this.applyMarks(t, count);
+    chip(scored > 0 ? base + ' +' + scored : base, scored > 0 ? 'pts' : 'hit');
+    render();
+    if (scored > 0) flash('+' + scored + (G.cfg.mode==='cutthroat' ? (lang==='fr'?' aux autres':' to rivals') : ''), G.cfg.mode==='cutthroat'?'blue':'gold');
+    if (this.checkWin()) return;
+    if (nDarts() === 3) setTimeout(nextPlayerRR, 600);
+    curMult = 1; document.getElementById('actions').innerHTML = this.actionsHTML();
+  },
+  tgt(t)  { this.push(t, curMult, (curMult===2?'D':curMult===3?'T':'') + t); },
+  bull(m) { this.push('B', m, m===2 ? 'BULL×2' : 'BULL'); },
+  miss()  {
+    if (G.gameOver || nDarts() >= 3) return;
+    snapDart();
+    chip('✕', 'miss'); renderDarts();
+    if (nDarts() === 3) setTimeout(nextPlayerRR, 600);
+  },
+  closedAll(pi) { return CRICKET_TARGETS.every(t => G.marks[pi][t] >= 3); },
+  checkWin() {
+    for (let i = 0; i < G.players.length; i++) {
+      if (!this.closedAll(i)) continue;
+      const others = G.points.filter((_,j) => j !== i);
+      const ok = G.cfg.mode === 'standard' ? G.points[i] >= Math.max(...others, 0) : G.points[i] <= Math.min(...others);
+      if (ok) { this.log(); endGame(i); return true; }
+    }
+    return false;
+  },
+  endTurn() { if (G.gameOver || nDarts() >= 3) return; if (nDarts() > 0) this.log(); nextPlayerRR(); },
+  voiceTotal: false,   // a sum can't say which targets were hit → keep per-dart voice
+  /* 1, 2 or 3 darts per announcement — "Score 20 20 19", "Score double 20", "Score 20"
+     (the rest stays open for the buttons). "Score zéro" alone = the whole turn missed. */
+  voice(darts) {
+    restore(history[history.length - 1]);
+    let list = darts.slice(0, 3);
+    if (list.length === 1 && list[0].value === 0) list = [0,0,0].map(() => ({ value: 0, mult: 1 }));
+    list.forEach(d => {
+      const v = d.value, m = d.mult;
+      if (v >= 15 && v <= 20) this.push('' + v, m, (m===2?'D':m===3?'T':'') + v);
+      else if (v === 25) this.push('B', m, m > 1 ? 'BULL×' + m : 'BULL');
+      else if (v === 50) this.push('B', 2, 'BULL×2');
+      else this.miss();   // 0 and every off-board sector: a thrown dart that scores nothing
+    });
+  },
+  log() {
+    const detail = G.turnDarts.map(d => d.label).join(' · ') || '—';
+    logRow(G.players[G.currentPlayer], detail, '' + G.points[G.currentPlayer], false);
+  },
+  winData(wi) {
+    const rows = G.players.map((n,i) => ({ name:n, s:G.points[i], top:i===wi }))
+      .sort((a,b) => G.cfg.mode === 'standard' ? b.s - a.s : a.s - b.s)
+      .map(r => ({ name:r.name, detail: r.s + ' pts', top:r.top }));
+    return { winner: G.players[wi], rows };
+  }
+};
+
+/* ============================================================
+   MODE: DARTS X (phase game)
+   ============================================================ */
+const X_PHASES = [
+  { name:'15', desc:'Single +15 · Double +30 · Triple +45', type:'std', pts:15 },
+  { name:'16', desc:'Single +16 · Double +32 · Triple +48', type:'std', pts:16 },
+  { name:'DOUBLE', desc:'Hit any double — each dart counts', type:'double' },
+  { name:'17', desc:'Single +17 · Double +34 · Triple +51', type:'std', pts:17 },
+  { name:'18', desc:'Single +18 · Double +36 · Triple +54', type:'std', pts:18 },
+  { name:'TRIPLE', desc:'Hit any triple — each dart counts', type:'triple' },
+  { name:'19', desc:'Single +19 · Double +38 · Triple +57', type:'std', pts:19 },
+  { name:'20', desc:'Single +20 · Double +40 · Triple +60', type:'std', pts:20 },
+  { name:'BULLS', desc:'Outer +25 · Inner +50 — each dart counts', type:'bulls' },
+];
+const MX = {
+  id: 'x', name: 'DARTS X',
+  optionsHTML() { return `<div class="opt-label" style="margin-top:8px;">Start at 40 · clear all 9 phases · highest score wins</div>`; },
+  readOptions() { return {}; },
+  start() { G.scores = G.players.map(() => 40); G.phaseIdx = 0; G.playerDone = G.players.map(() => false); },
+  tagHTML() {
+    const ph = X_PHASES[G.phaseIdx];
+    const dots = X_PHASES.map((_,i) => `<div class="dot${i<G.phaseIdx?' done':i===G.phaseIdx?' active':''}"></div>`).join('');
+    return `<div class="phase-head"><div class="phase-lbl">PHASE</div>
+      <div class="phase-name">${ph.name}</div><div class="phase-desc">${ph.desc}</div>
+      <div class="phase-dots">${dots}</div></div>`;
+  },
+  boardHTML() {
+    return `<div class="scoreboard p${G.players.length}">` + G.players.map((n,i) =>
+      `<div class="pcard${i===G.currentPlayer && !G.gameOver ? ' active' : ''}${G.playerDone[i] ? ' done-p' : ''}">
+        <div class="pcard-name">${n}</div><div class="pcard-score">${G.scores[i]}</div>
+        <div class="pcard-sub"></div><div class="pcard-bar"></div></div>`).join('') + `</div>`;
+  },
+  subHTML() { return nDarts() ? `This turn: +${turnSum()}` : 'Throw 3 darts'; },
+  actionsHTML() {
+    const ph = X_PHASES[G.phaseIdx]; let g = '';
+    if (ph.type === 'std') {
+      const n = ph.pts;
+      g = `<div class="std-grid">
+        <button class="btn-single" onclick="M.pts(${n},'S${n}')">SINGLE<br><small>+${n}</small></button>
+        <button class="btn-double" onclick="M.pts(${n*2},'D${n}')">DOUBLE<br><small>+${n*2}</small></button>
+        <button class="btn-triple" onclick="M.pts(${n*3},'T${n}')">TRIPLE<br><small>+${n*3}</small></button>
+        <button class="btn-miss" onclick="M.pts(0,'✕')">MISS</button></div>`;
+    } else if (ph.type === 'double' || ph.type === 'triple') {
+      const mult = ph.type === 'double' ? 2 : 3;
+      g = `<div class="dt-q">Which number did you hit?</div><div class="num-grid">`;
+      for (let n = 1; n <= 20; n++) g += `<button class="num-btn" onclick="M.pts(${n*mult},'${ph.type==='double'?'D':'T'}${n}')">${n}<br><small>+${n*mult}</small></button>`;
+      g += `</div><button class="btn-miss" style="width:100%" onclick="M.pts(0,'✕')">MISS</button>`;
+    } else { // bulls
+      g = `<div class="special-row">
+        <button class="btn-bull" onclick="M.pts(25,'25')">OUTER<br>+25</button>
+        <button class="btn-bull inner" onclick="M.pts(50,'BULL')">INNER<br>+50</button>
+        <button class="btn-miss" onclick="M.pts(0,'✕')">MISS</button></div>`;
+    }
+    return g;
+  },
+  pts(value, label) {
+    if (G.gameOver || nDarts() >= 3) return;
+    snapDart();
+    chip(label, value > 0 ? 'hit' : 'miss', { value });
+    renderDarts();
+    document.getElementById('turnSub').innerHTML = this.subHTML();
+    if (nDarts() === 3) this.resolve();
+  },
+  resolve() {
+    const pi = G.currentPlayer, total = turnSum();
+    if (total === 0) {
+      const old = G.scores[pi]; G.scores[pi] = Math.floor(old / 2);
+      this.log(true, old - G.scores[pi]); flash('÷2 → ' + G.scores[pi], 'red');
+    } else {
+      G.scores[pi] += total; this.log(false, total); flash('+' + total, 'green');
+    }
+    G.playerDone[pi] = true; render();
+    setTimeout(() => this.advance(), 650);
+  },
+  advance() {
+    if (G.gameOver) return;
+    const next = G.players.findIndex((_,i) => !G.playerDone[i]);
+    if (next !== -1) { G.currentPlayer = next; startTurn(); return; }
+    if (G.phaseIdx === X_PHASES.length - 1) { // game done
+      let best = 0; G.scores.forEach((s,i) => { if (s > G.scores[best]) best = i; });
+      endGame(best); return;
+    }
+    G.phaseIdx++; G.playerDone = G.players.map(() => false); G.currentPlayer = 0; startTurn();
+  },
+  endTurn() { // force-resolve the current (possibly short) turn
+    if (G.gameOver || nDarts() === 0 || nDarts() >= 3) return;
+    this.resolve();
+  },
+  voice(total) {   // spoken total for the phase turn (0 → the ÷2 penalty)
+    restore(history[history.length - 1]);
+    chip(total > 0 ? '+' + total : '✕', total > 0 ? 'hit' : 'miss', { value: total });
+    this.resolve();
+  },
+  log(halved, amt) {
+    logRow(G.players[G.currentPlayer], X_PHASES[G.phaseIdx].name + ' · ' + (G.turnDarts.map(d=>d.label).join(' ')||'—'),
+      halved ? '÷2' : '+' + amt, halved);
+  },
+  winData() {
+    const rows = G.players.map((n,i) => ({ name:n, s:G.scores[i] })).sort((a,b) => b.s - a.s)
+      .map((r,i) => ({ name:r.name, detail: r.s + ' pts', top:i===0 }));
+    return { winner: rows[0].name, rows };
+  }
+};
+
+const MODES = { x: MX, o301: M301, cricket: MCricket };
+
+/* Setup option state */
+let optState = {};
+function pickOpt(group, val) {
+  optState[group] = val;
+  const map = { '301out': { single:'o_single', double:'o_double' }, 'cmode': { standard:'c_std', cutthroat:'c_cut' } };
+  const ids = map[group]; if (!ids) return;
+  Object.entries(ids).forEach(([k,id]) => document.getElementById(id).classList.toggle('sel', k === val));
+}
+
+/* ============================================================
+   VOICE — "Score" + the turn total  (Web Speech API)
+   Cricket still needs the 3 individual darts (a sum says nothing about targets).
+   ============================================================ */
+let recog = null, listening = false, lastResultIndex = 0;
+let micStream = null, restartTimer = null;
+
+function voiceSupported() { return 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window; }
+
+/* Chrome ends a recognition session after a few seconds of silence; we restart it.
+   Each restart re-asks for the mic UNLESS a microphone capture is already open, so we
+   hold ONE getUserMedia stream for as long as voice is on and never stop its tracks.
+   On file:// the grant still dies with the tab (opaque origin) — hence the hint below. */
+function ensureMic() {
+  if (micStream) return Promise.resolve(true);
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.resolve(true);
+  return navigator.mediaDevices.getUserMedia({ audio: true })
+    .then(s => { micStream = s; return true; })
+    .catch(() => false);
+}
+
+function releaseMic() {
+  if (!micStream) return;
+  micStream.getTracks().forEach(t => t.stop());
+  micStream = null;
+}
+
+function toggleLang() {
+  lang = lang === 'fr' ? 'en' : 'fr';
+  document.getElementById('langBtn').textContent = lang.toUpperCase();
+  // Swap the recognizer language in place — tearing the mic down here would re-prompt.
+  if (listening && recog) { recog.lang = lang === 'fr' ? 'fr-FR' : 'en-GB'; try { recog.stop(); } catch (e) {} }
+  else document.getElementById('voiceStatus').textContent = voiceHint();
+  if (G) render();
+}
+
+function toggleVoice() { listening ? stopVoice() : startVoice(); }
+
+function startVoice() {
+  if (!voiceSupported()) {
+    document.getElementById('voiceStatus').textContent = lang==='fr'
+      ? 'Reconnaissance vocale non supportée (utilise Chrome).'
+      : 'Voice not supported here (use Chrome).';
+    return;
+  }
+  listening = true; lastResultIndex = 0;
+  const b = document.getElementById('micBtn'); b.classList.add('on'); b.textContent = '🎤 VOICE ON';
+  voiceSay(lang==='fr' ? 'Micro…' : 'Mic…');
+
+  // Grab the mic ONCE, then start recognition. The open stream keeps the grant
+  // alive across every silence-restart, so Chrome stops re-asking.
+  ensureMic().then(ok => {
+    if (!listening) { releaseMic(); return; }
+    if (!ok) {
+      listening = false;
+      const btn = document.getElementById('micBtn'); btn.classList.remove('on'); btn.textContent = '🎤 VOICE OFF';
+      voiceSay(lang==='fr' ? 'Micro refusé — autorise-le dans la barre d’adresse.' : 'Mic denied — allow it from the address bar.');
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recog = new SR();
+    recog.lang = lang === 'fr' ? 'fr-FR' : 'en-GB';
+    recog.continuous = true;
+    recog.interimResults = true;
+    recog.onresult = onVoiceResult;
+    recog.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { stopVoice(); voiceSay('Mic: ' + e.error); return; }
+      if (e.error === 'no-speech' || e.error === 'aborted') return;   // normal, onend will restart
+      voiceSay('Mic: ' + e.error);
+    };
+    recog.onend = () => {          // silence timeout → restart the SAME instance, briefly debounced
+      if (!listening) return;
+      if (restartTimer) clearTimeout(restartTimer);
+      restartTimer = setTimeout(() => { if (listening && recog) { try { recog.start(); } catch (e) {} } }, 250);
+    };
+    voiceSay((lang==='fr' ? 'À l’écoute… ' : 'Listening… ') + voiceHint() + fileOriginNote());
+    try { recog.start(); } catch (e) {}
+  });
+}
+
+/* file:// is an opaque origin: Chrome cannot remember the mic grant past the tab. */
+function fileOriginNote() {
+  if (location.protocol !== 'file:') return '';
+  return lang==='fr' ? ' · (file:// — le micro sera redemandé à chaque ouverture)'
+                     : ' · (file:// — mic will be asked again on every open)';
+}
+
+function stopVoice() {
+  listening = false;
+  resetVoiceCapture();
+  if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+  if (recog) { recog.onend = null; try { recog.stop(); } catch (e) {} recog = null; }
+  releaseMic();
+  const b = document.getElementById('micBtn'); b.classList.remove('on'); b.textContent = '🎤 VOICE OFF';
+}
+
+function onVoiceResult(event) {
+  let interim = '';
+  for (let i = event.resultIndex; i < event.results.length; i++) {
+    const res = event.results[i];
+    const txt = res[0].transcript;
+    if (res.isFinal) {
+      document.getElementById('voiceStatus').textContent = '“' + txt.trim() + '”';
+      handleVoice(txt);
+    } else {
+      interim = txt;
+    }
+  }
+  if (interim) document.getElementById('voiceStatus').textContent = '… ' + interim.trim();
+}
+
+/* Voice capture. Default: one spoken TOTAL per turn — "Score 60" means the three
+   darts added up to 60. Chrome sometimes finalizes "Score" and the number in two
+   chunks, so a trigger with no number stays armed briefly for the next chunk.
+   Cricket opts out (voiceTotal:false): a sum can't say which targets were hit,
+   so it keeps collecting the 3 individual darts. */
+let voiceBuf = [];        // cricket only: darts collected since the last "Score"
+let voiceActive = false;  // cricket only: collecting after a trigger?
+let voicePending = false; // total mode: heard "Score", still waiting for the number
+let voiceTimer = null;
+
+function voiceHint() {
+  const perDart = G && M && M.voiceTotal === false;
+  if (lang === 'fr') return perDart ? 'dites « Score 20 double 19 bull » (1 à 3 fléchettes, ou « Score rien »)'
+                                    : 'dites « Score 60 » (total des 3 fléchettes)';
+  return perDart ? 'say “Score 20 double 19 bull” (1 to 3 darts, or “Score nothing”)'
+                 : 'say “Score 60” (total of the 3 darts)';
+}
+
+function resetVoiceCapture() {
+  voiceBuf = []; voiceActive = false; voicePending = false;
+  if (voiceTimer) { clearTimeout(voiceTimer); voiceTimer = null; }
+}
+
+function voiceSay(msg) { const el = document.getElementById('voiceStatus'); if (el) el.textContent = msg; }
+
+function handleVoice(transcript) {
+  if (!G || G.gameOver) return;
+  const toks = voiceTokens(transcript);
+  const ti = triggerIndex(toks);
+  if (M.voiceTotal === false) return handleVoiceDarts(toks, ti);
+
+  let total = null;
+  if (ti !== -1) total = extractTotal(toks.slice(ti + 1));
+  else if (voicePending) total = extractTotal(toks);
+  else return;                                   // idle chatter, no active "Score"
+
+  if (total === null) {                          // "Score…" heard, number not yet
+    resetVoiceCapture();
+    voicePending = true;
+    voiceSay(lang === 'fr' ? 'Score… ? (annoncez le total)' : 'Score… ? (say the total)');
+    voiceTimer = setTimeout(resetVoiceCapture, 4000);
+    return;
+  }
+  resetVoiceCapture();
+  if (total > 180) {                             // impossible with 3 darts
+    voiceSay((lang === 'fr' ? 'Total impossible: ' : 'Impossible total: ') + total);
+    return;
+  }
+  M.voice(total);
+  flash((lang === 'fr' ? 'Vocal: ' : 'Voice: ') + total, 'blue');
+}
+
+/* Cricket path — unchanged 3-dart collection across chunks. */
+function handleVoiceDarts(toks, ti) {
+  if (ti !== -1) {
+    resetVoiceCapture();
+    voiceActive = true;
+    voiceBuf = extractDarts(toks.slice(ti + 1), 3);
+  } else if (voiceActive) {
+    voiceBuf = voiceBuf.concat(extractDarts(toks, 3 - voiceBuf.length));
+  } else {
+    return;
+  }
+  voiceSay((lang === 'fr' ? 'Entendu: ' : 'Heard: ') + (voiceBuf.map(dartWord).join(' · ') || '…'));
+  if (voiceBuf.length >= 3) { commitVoiceDarts(); return; }
+  if (voiceTimer) clearTimeout(voiceTimer);
+  voiceTimer = setTimeout(commitVoiceDarts, 1600);
+}
+
+function commitVoiceDarts() {
+  if (voiceTimer) { clearTimeout(voiceTimer); voiceTimer = null; }
+  const darts = voiceBuf.slice(0, 3);
+  voiceBuf = []; voiceActive = false;
+  if (!darts.length || !G || G.gameOver) return;
+  M.voice(darts);
+  flash((lang === 'fr' ? 'Vocal: ' : 'Voice: ') + darts.map(dartWord).join(' · '), 'blue');
+}
+
+/* Number-word parser (FR + EN + digits). Returns array of dart numbers, or null if no trigger. */
+const UNIT = { zero:0,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16,
+  oh:0,one:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,seven:7,eight:8,ate:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19 };
+const TEN = { vingt:20,trente:30,quarante:40,cinquante:50,soixante:60,
+  twenty:20,thirty:30,forty:40,fourty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90 };
+const MULTW = { double:2, triple:3, treble:3 };
+/* Words that mean "nothing scored" — a missed dart / a blank turn. */
+const MISSW = ['zero','rien','rate','ratee','ratees','manque','manques','dehors','out','miss','missed','misses','nothing','none','nil','aucun','aucune'];
+
+/* Tokens with the filler words that glue numbers together dropped ("vingt et un", "a hundred and forty"). */
+const FILLER = ['et','and','a','the','de'];
+function voiceTokens(transcript) {
+  return normalizeVoice(transcript).split(' ').filter(t => t && !FILLER.includes(t));
+}
+
+function normalizeVoice(s) {
+  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[-,.]/g,' ').replace(/\s+/g,' ').trim();
+}
+
+/* Extract darts as {value, mult} — the sector kept separate from double/triple, which
+   Cricket needs (a "double 20" is 2 marks on 20, not a 40). cap = max to return. */
+function extractDarts(toks, cap) {
+  cap = cap || 3;
+  const out = [];
+  let mult = 1;
+  const push = (v) => { if (v >= 0 && v <= 60 && out.length < cap) out.push({ value: v, mult }); mult = 1; };
+  for (let i = 0; i < toks.length && out.length < cap; i++) {
+    const t = toks[i], nx = toks[i+1];
+    if (MULTW[t] !== undefined) { mult = MULTW[t]; continue; }
+    if (MISSW.includes(t)) { mult = 1; push(0); continue; }
+    if (/^\d+$/.test(t)) { push(parseInt(t, 10)); continue; }
+    if (t === 'bull' || t === 'bullseye') { push(t === 'bullseye' ? 50 : 25); continue; }
+    if (UNIT[t] !== undefined) {
+      if (t === 'dix' && ['sept','huit','neuf'].includes(nx)) { push(10 + UNIT[nx]); i++; continue; }
+      if (t === 'quatre' && nx === 'vingt') { i++; mult = 1; continue; } // 80 — off-board, skip
+      push(UNIT[t]); continue;
+    }
+    if (TEN[t] !== undefined) {
+      let base = TEN[t];
+      if (nx !== undefined && UNIT[nx] !== undefined && UNIT[nx] >= 1 && UNIT[nx] <= 9) { base += UNIT[nx]; i++; }
+      push(base); continue;
+    }
+    // unknown token ignored
+  }
+  return out;
+}
+
+/* Plain numbers (multiplier already applied) — kept for callers that just want values. */
+function extractNumbers(toks, cap) { return extractDarts(toks, cap).map(d => d.value * d.mult); }
+
+/* Short label for the status line / flash. */
+function dartWord(d) {
+  if (d.value === 0) return '✕';
+  return (d.mult === 2 ? 'D' : d.mult === 3 ? 'T' : '') + (d.value === 50 ? 'BULL' : d.value === 25 ? '25' : d.value);
+}
+
+/* True if the phrase contains the "Score" trigger word; returns the token index or -1. */
+function triggerIndex(toks) { return toks.findIndex(t => t.startsWith('score') || t.startsWith('skor')); }
+
+/* Parse ONE spoken number 0–180 (the turn total): digits, or FR/EN number words
+   ("soixante", "cent quarante", "one hundred eighty"). Returns null if none found. */
+const HUNDRED = ['cent','cents','hundred','hundreds'];
+function extractTotal(toks) {
+  let val = 0, seen = false;
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i], nx = toks[i+1];
+    if (/^\d+$/.test(t)) {
+      if (seen) break;                                  // second number → total already read
+      val = parseInt(t, 10); seen = true; continue;
+    }
+    if (MISSW.includes(t)) { if (seen) break; val = 0; seen = true; continue; }   // "rien", "raté", "zéro"
+    if (HUNDRED.includes(t)) { val = (val || 1) * 100; seen = true; continue; }
+    if (t === 'bull' || t === 'bullseye') { if (seen) break; val = t === 'bullseye' ? 50 : 25; seen = true; continue; }
+    if (t === 'quatre' && (nx === 'vingt' || nx === 'vingts')) {   // 80 / 8x / 9x
+      i++; val += 80; seen = true;
+      const n2 = toks[i+1];
+      if (n2 === 'dix') { i++; val += 10; const n3 = toks[i+1]; if (UNIT[n3] >= 1 && UNIT[n3] <= 9) { i++; val += UNIT[n3]; } }
+      else if (UNIT[n2] >= 1 && UNIT[n2] <= 9) { i++; val += UNIT[n2]; }
+      continue;
+    }
+    if (TEN[t] !== undefined) {
+      val += TEN[t]; seen = true;
+      if (nx === 'dix' && (TEN[t] === 60 || TEN[t] === 80)) {      // soixante-dix-sept
+        i++; val += 10; const n3 = toks[i+1];
+        if (UNIT[n3] >= 1 && UNIT[n3] <= 9) { i++; val += UNIT[n3]; }
+      } else if (UNIT[nx] >= 1 && UNIT[nx] <= 9) { i++; val += UNIT[nx]; }
+      continue;
+    }
+    if (UNIT[t] !== undefined) {
+      if (t === 'dix' && ['sept','huit','neuf'].includes(nx)) { i++; val += 10 + UNIT[nx]; }
+      else val += UNIT[t];
+      seen = true; continue;
+    }
+    if (seen) break;                                    // number finished, rest is chatter
+  }
+  return seen ? val : null;
+}
+
+/* Single-shot parse used by tests: null if no trigger, else the announced total. */
+function parseScore(transcript) {
+  const toks = voiceTokens(transcript);
+  const ti = triggerIndex(toks);
+  if (ti === -1) return null;
+  return extractTotal(toks.slice(ti + 1));
+}
+
+/* ============================================================
+   PERSISTENCE — auto-save so a reload never loses a game
+   ============================================================ */
+const SAVE_KEY = 'darts_save';
+
+function saveGame() {
+  if (!G || G.gameOver) return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ G, history })); } catch (e) {}
+}
+function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+
+function resumeGame() {
+  const s = loadSave();
+  if (!s || !s.G) return;
+  G = s.G; M = MODES[G.modeId];
+  history = (s.history && s.history.length) ? s.history : [clone(G)];
+  G.gameOver = false; curMult = 1; dartStack = [];
+  document.getElementById('histLog').innerHTML = '';
+  showScreen('game');
+  document.getElementById('game').style.display = 'flex';
+  render();
+}
+
+function refreshHome() {
+  const slot = document.getElementById('resumeSlot');
+  if (!slot) return;
+  const s = loadSave();
+  if (s && s.G && s.G.players) {
+    const nm = { x:'DARTS X', o301:'301', cricket:'CRICKET' }[s.G.modeId] || s.G.modeId;
+    const who = s.G.players[s.G.currentPlayer];
+    slot.innerHTML = `<div class="mode-card" style="border-color:#e8c76a" onclick="resumeGame()">
+      <h3>▶ REPRENDRE</h3><p>${nm} — ${s.G.players.join(', ')}. Au tour de <b style="color:#e8c76a">${who}</b>. On reprend où vous en étiez.</p></div>`;
+  } else slot.innerHTML = '';
+}
+
+(function initPersistence() {
+  refreshHome();
+})();
+
+/* expose parser for external tests */
+if (typeof module !== 'undefined') module.exports = { parseScore, extractTotal, extractDarts, extractNumbers, triggerIndex, normalizeVoice };
+</script>
+</body>
+</html>
